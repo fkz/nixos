@@ -98,7 +98,14 @@ let
         "-DLLAMA_BUILD_IS_DEV=OFF"
       ];
   }));
-  llama-cpp-vulkan = llamaNpu.patch (llamaBase unstablePkgs.llama-cpp-vulkan);
+  llama-cpp-vulkan = (llamaNpu.patch (llamaBase unstablePkgs.llama-cpp-vulkan)).overrideAttrs (previous: {
+    patches = (previous.patches or []) ++ [
+      ./patches/llama-vk-scale-noncontig.patch
+      ./patches/llama-vk-nvfp4-mmvq.patch
+      ./patches/llama-vk-inkling2-graph-order.patch
+      ./patches/llama-vk-inkling2-fusions.patch
+    ];
+  });
   # Keep HIP separate so backend comparisons use explicit command names.
   llama-cpp-hip = (llamaBase (unstablePkgs.llama-cpp.override {
     rocmSupport = true;
@@ -107,6 +114,7 @@ let
     rocmGpuTargets = [ "gfx1150" ];
   })).overrideAttrs (previous: {
     patches = (previous.patches or []) ++ [
+      ./patches/llama-inkling2-mix-fast.patch
       ./patches/llama-hip-hc-up.patch
       ./patches/llama-hip-dense-bf16.patch
       ./patches/llama-hip-q6-pair.patch
