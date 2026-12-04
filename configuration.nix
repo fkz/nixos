@@ -70,22 +70,22 @@ let
     });
 
   llamaNpu = import ./npu/llama-prefill { inherit pkgs npu; };
-  llamaBase = package: overrideVersionWhenLower package "1.0.0-unstable-2026-11-21" (p: p.overrideAttrs (finalAttrs: previous: {
-    version = "1.0.0-unstable-2026-11-21";
+  llamaVersion = "1.1.0-unstable-2026-12-04";
+  llamaRevision = "72a780e6a6b5e64aee96379f67765760003d7948";
+  llamaBuildNumber = "12974";
+  llamaBase = package: overrideVersionWhenLower package llamaVersion (p: p.overrideAttrs (finalAttrs: previous: {
+    version = llamaVersion;
     src = pkgs.fetchFromGitHub {
       owner = "ggml-org";
       repo = "llama.cpp";
-      rev = "b019be0c86e8adaf8b46627c091c24c1597b95f9";
-      hash = "sha256-ztM/qVmwB/tvmPfqtlq/cQGS+FmdZLPRw1+0IqpyXW8=";
+      rev = llamaRevision;
+      hash = "sha256-eciNOwTlAy/5aRVGewyJwHK14khsYqZ9KQ4ADmvbqk8=";
     };
     npmRoot = "ui/apps/chat";
-    npmDepsHash = "sha256-3kJJJGgPvtoRozjjvXJ97ljxzt0tshwi88UUd1D3VsI=";
-    patches = (previous.patches or []) ++ [
-      ./patches/llama-pr-32218-inkling2-dspark.patch
-    ];
+    npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
     preConfigure = ''
       pushd ${finalAttrs.npmRoot}
-      LLAMA_BUILD_NUMBER=12606 npm run build
+      LLAMA_BUILD_NUMBER=${llamaBuildNumber} npm run build
       popd
     '';
     cmakeFlags = builtins.filter
@@ -93,17 +93,17 @@ let
         || lib.hasPrefix "-DLLAMA_BUILD_COMMIT=" flag
         || lib.hasPrefix "-DLLAMA_BUILD_IS_DEV=" flag))
       previous.cmakeFlags ++ [
-        "-DLLAMA_BUILD_NUMBER=12606"
-        "-DLLAMA_BUILD_COMMIT=b019be0c"
+        "-DLLAMA_BUILD_NUMBER=${llamaBuildNumber}"
+        "-DLLAMA_BUILD_COMMIT=${builtins.substring 0 7 llamaRevision}"
         "-DLLAMA_BUILD_IS_DEV=OFF"
       ];
   }));
   llama-cpp-vulkan = (llamaNpu.patch (llamaBase unstablePkgs.llama-cpp-vulkan)).overrideAttrs (previous: {
     patches = (previous.patches or []) ++ [
       ./patches/llama-vk-scale-noncontig.patch
-      ./patches/llama-vk-nvfp4-mmvq.patch
       ./patches/llama-vk-inkling2-graph-order.patch
       ./patches/llama-vk-inkling2-fusions.patch
+      ./patches/llama-vk-nvfp4-mmvq.patch
     ];
   });
   # Keep HIP separate so backend comparisons use explicit command names.

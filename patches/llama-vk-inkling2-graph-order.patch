@@ -1,17 +1,17 @@
 diff --git a/src/models/inkling2.cpp b/src/models/inkling2.cpp
-index 3e43ef4..811a988 100644
+index 87cb21a..e6f0210 100644
 --- a/src/models/inkling2.cpp
 +++ b/src/models/inkling2.cpp
-@@ -186,6 +186,7 @@ ggml_tensor * llama_model_inkling2::graph::mix(const std::vector<ggml_tensor *>
+@@ -201,6 +201,7 @@ ggml_tensor * llama_model_inkling2::graph::mix(const std::vector<ggml_tensor *>
  
      ggml_tensor * scores = ggml_mul_mat(ctx0, states, queries);
      scores = ggml_soft_max_ext(ctx0, scores, nullptr, 1.0f/sqrtf(n_embd), 0.0f);
 +    ggml_build_forward_expand(gf, scores);
  
-     return ggml_mul_mat(ctx0, ggml_cont(ctx0, ggml_transpose(ctx0, states)), scores);
+     return ggml_mul_mat(ctx0, scores, ggml_cont(ctx0, ggml_transpose(ctx0, states))); // [n_queries, n_embd, n_tokens]
  }
-@@ -241,8 +242,13 @@ ggml_tensor * llama_model_inkling2::graph::control(ggml_tensor * cur, ggml_tenso
-     ggml_tensor * gate = ggml_concat(ctx0, ggml_rms_norm(ctx0, cur, 1e-6f), ggml_rms_norm(ctx0, message, 1e-6f), 0);
+@@ -266,8 +267,13 @@ ggml_tensor * llama_model_inkling2::graph::control(ggml_tensor * cur, ggml_tenso
+     gate = ggml_reshape_2d(ctx0, ggml_rms_norm(ctx0, gate, 1e-6f), 2*n_embd, n_tokens);
      gate = build_lora_mm(loop.ctrl_down[ctrl], gate);
  
 -    ggml_tensor * gain   = ggml_tanh(ctx0, build_lora_mm(loop.ctrl_gain[ctrl],   gate));

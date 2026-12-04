@@ -1,7 +1,8 @@
-diff -ruN a/ggml/src/ggml-vulkan/CMakeLists.txt b/ggml/src/ggml-vulkan/CMakeLists.txt
---- a/ggml/src/ggml-vulkan/CMakeLists.txt	2026-11-21 13:39:23.291571614 +0100
-+++ b/ggml/src/ggml-vulkan/CMakeLists.txt	2026-11-21 13:39:23.295841423 +0100
-@@ -271,6 +271,14 @@
+diff --git a/ggml/src/ggml-vulkan/CMakeLists.txt b/ggml/src/ggml-vulkan/CMakeLists.txt
+index d8fa6ef..555ab74 100644
+--- a/ggml/src/ggml-vulkan/CMakeLists.txt
++++ b/ggml/src/ggml-vulkan/CMakeLists.txt
+@@ -271,6 +271,14 @@ if (Vulkan_FOUND)
  
      source_group("Vulkan shaders" FILES ${_ggml_vk_shader_files})
      source_group("Generated Vulkan shaders" FILES ${_ggml_vk_generated_shader_files})
@@ -16,10 +17,11 @@ diff -ruN a/ggml/src/ggml-vulkan/CMakeLists.txt b/ggml/src/ggml-vulkan/CMakeList
  else()
      message(WARNING "Vulkan not found")
  endif()
-diff -ruN a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
---- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp	2026-11-21 13:39:23.289822767 +0100
-+++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp	2026-11-21 13:39:23.295382673 +0100
-@@ -15445,7 +15445,7 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+index f0b5442..cb5f38a 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -16401,7 +16401,7 @@ static int32_t find_first_set(uint32_t x) {
      return ret;
  }
  
@@ -28,7 +30,7 @@ diff -ruN a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vul
      VK_LOG_DEBUG("ggml_backend_vk_graph_compute(" << cgraph->n_nodes << " nodes)");
      ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
  
-@@ -15961,6 +15961,14 @@
+@@ -16917,6 +16917,14 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
      UNUSED(backend);
  }
  

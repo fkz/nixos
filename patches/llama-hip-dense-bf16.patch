@@ -1,10 +1,11 @@
+diff --git a/ggml/src/ggml-cuda/mmvf.cu b/ggml/src/ggml-cuda/mmvf.cu
+index f312579..04ea571 100644
 --- a/ggml/src/ggml-cuda/mmvf.cu
 +++ b/ggml/src/ggml-cuda/mmvf.cu
-@@ -414,6 +414,33 @@
-         sample_ratio, stride_sample_x, stride_sample_y, stride_sample_dst, ids_stride);
+@@ -479,6 +479,33 @@ static void mul_mat_vec_f_switch_fusion(
  
  }
-+
+ 
 +#if defined(GGML_USE_HIP)
 +// HC down and router projections: independent rows share a block, and
 +// two float accumulators shorten each lane's dot-product dependency chain.
@@ -31,13 +32,14 @@
 +    }
 +}
 +#endif
- 
++
  #if defined(GGML_USE_HIP)
  // Flash-Next HC up projection: a wave32 reduces one short row, with two
-@@ -464,6 +491,24 @@
+ // independent rows per block. Avoid shared-memory reductions across five waves.
+@@ -528,6 +555,24 @@ void launch_mul_mat_vec_f_cuda(
  #if defined(GGML_USE_HIP)
      if constexpr (std::is_same_v<T, nv_bfloat16> && std::is_same_v<type_acc, float> &&
-                   ncols_dst == 1 && !is_multi_token_id) {
+                   std::is_same_v<T_y, float> && ncols_dst == 1 && !is_multi_token_id) {
 +        static const bool dense_disabled = getenv("GGML_HIP_DISABLE_DENSE_BF16") != nullptr;
 +        if (!dense_disabled && !ids && !fusion.gate && !fusion.x_bias && !fusion.gate_bias &&
 +            warp_size == 32 && GGML_CUDA_CC_IS_RDNA3_5(ggml_cuda_info().devices[device].cc) &&

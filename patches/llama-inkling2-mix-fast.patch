@@ -1,10 +1,12 @@
+diff --git a/src/models/inkling2.cpp b/src/models/inkling2.cpp
+index 87cb21a..dbf01d4 100644
 --- a/src/models/inkling2.cpp
 +++ b/src/models/inkling2.cpp
-@@ -187,7 +187,23 @@ ggml_tensor * llama_model_inkling2::graph::mix(const std::vector<ggml_tensor *>
+@@ -202,7 +202,23 @@ ggml_tensor * llama_model_inkling2::graph::mix(const std::vector<ggml_tensor *>
      ggml_tensor * scores = ggml_mul_mat(ctx0, states, queries);
      scores = ggml_soft_max_ext(ctx0, scores, nullptr, 1.0f/sqrtf(n_embd), 0.0f);
  
--    return ggml_mul_mat(ctx0, ggml_cont(ctx0, ggml_transpose(ctx0, states)), scores);
+-    return ggml_mul_mat(ctx0, scores, ggml_cont(ctx0, ggml_transpose(ctx0, states))); // [n_queries, n_embd, n_tokens]
 +    const int64_t n_states  = states->ne[1];
 +    const int64_t n_queries = scores->ne[1];
 +    ggml_tensor * out = nullptr;
@@ -21,7 +23,7 @@
 +        }
 +        out = out ? ggml_concat(ctx0, out, sum, 1) : sum;
 +    }
-+    return out;
++    return ggml_cont(ctx0, ggml_transpose(ctx0, out)); // [n_queries, n_embd, n_tokens]
  }
  
  // causal short convolution with a residual; dynamic adds input-dependent taps per head

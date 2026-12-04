@@ -1,17 +1,8 @@
---- a/ggml/src/ggml-vulkan/vulkan-shaders/scale.comp
-+++ b/ggml/src/ggml-vulkan/vulkan-shaders/scale.comp
-@@ -18,6 +18,6 @@ void main() {
-             continue;
-         }
- 
--        data_d[get_doffset() + idx] = FLOAT_TO_D(A_TO_FLOAT(data_a[get_aoffset() + idx]) * FLOAT_TYPE(p.param1) + FLOAT_TYPE(p.param2));
-+        data_d[get_doffset() + dst_idx(idx)] = FLOAT_TO_D(A_TO_FLOAT(data_a[get_aoffset() + src0_idx(idx)]) * FLOAT_TYPE(p.param1) + FLOAT_TYPE(p.param2));
-         idx += num_threads;
-     }
- }
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+index cb5f38a..8de6312 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -14738,6 +14738,7 @@ static bool ggml_vk_can_fuse_hc_post_gate(const struct ggml_cgraph * cgraph, int
+@@ -15662,6 +15662,7 @@ static bool ggml_vk_can_fuse_hc_post_gate(const struct ggml_cgraph * cgraph, int
      return ggml_get_unary_op(sigmoid) == GGML_UNARY_OP_SIGMOID &&
             ggml_get_op_params_f32(scale_in, 1) == 0.0f &&
             ggml_get_op_params_f32(scale_out, 1) == 0.0f &&
@@ -19,12 +10,3 @@
             scale_in->src[0]->type == GGML_TYPE_F32 &&
             ggml_are_same_shape(scale_in->src[0], scale_out);
  }
-@@ -17046,7 +17047,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
-         case GGML_OP_SLEEP:
-             return device->shader_clock;
-         case GGML_OP_SCALE:
--            return ggml_is_contiguous(op->src[0]) && ggml_vk_is_float_elementwise(op);
-+            return ggml_vk_is_float_elementwise(op);
-         case GGML_OP_PAD:
-         case GGML_OP_PAD_REFLECT_1D:
-         case GGML_OP_ROLL:

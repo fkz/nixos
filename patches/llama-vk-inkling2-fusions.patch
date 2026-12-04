@@ -1,5 +1,5 @@
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-common.h b/ggml/src/ggml-vulkan/ggml-vulkan-common.h
-index ea3b3b4..7b94533 100644
+index 4941d47..d26370d 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-common.h
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-common.h
 @@ -195,6 +195,12 @@ void ggml_vk_timestep_embedding(ggml_backend_vk_context * ctx, vk_context& subct
@@ -16,10 +16,10 @@ index ea3b3b4..7b94533 100644
  void ggml_vk_pool_2d(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, ggml_tensor * dst);
  void ggml_vk_conv_2d(ggml_backend_vk_context * ctx, vk_context & subctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst);
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-push-constants.h b/ggml/src/ggml-vulkan/ggml-vulkan-push-constants.h
-index 7a48c08..f61d967 100644
+index d3d2d0d..f1b9262 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-push-constants.h
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-push-constants.h
-@@ -718,6 +718,95 @@ struct vk_op_snake_push_constants {
+@@ -739,6 +739,95 @@ struct vk_op_snake_push_constants {
      uint32_t ne1;
  };
  
@@ -116,22 +116,10 @@ index 7a48c08..f61d967 100644
      uint32_t IL;
      uint32_t OL;
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
-index 211948e..d25a446 100644
+index be7d5bf..f34a345 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
-@@ -544,6 +544,11 @@ static constexpr std::initializer_list<ggml_op> topk_moe_sigmoid_norm_bias{ GGML
-                                                                             GGML_OP_RESHAPE,  GGML_OP_SUM_ROWS, GGML_OP_CLAMP,
-                                                                             GGML_OP_DIV,      GGML_OP_RESHAPE };
- 
-+static constexpr std::initializer_list<ggml_op> topk_moe_sigmoid_norm_bias_eps{ GGML_OP_UNARY,    GGML_OP_RESHAPE,  GGML_OP_ADD,
-+                                                                                GGML_OP_ARGSORT,  GGML_OP_VIEW,     GGML_OP_GET_ROWS,
-+                                                                                GGML_OP_RESHAPE,  GGML_OP_SUM_ROWS, GGML_OP_SCALE,
-+                                                                                GGML_OP_DIV,      GGML_OP_RESHAPE };
-+
- static constexpr std::initializer_list<ggml_op> topk_moe_sqrt_softplus_norm_bias{ GGML_OP_UNARY,    GGML_OP_SQRT,
-                                                                                   GGML_OP_RESHAPE,  GGML_OP_ADD,
-                                                                                   GGML_OP_ARGSORT,  GGML_OP_VIEW,
-@@ -595,6 +600,116 @@ static constexpr std::initializer_list<std::array<int, 3>> hc_post_gate_edges {
+@@ -614,6 +614,116 @@ static constexpr std::initializer_list<std::array<int, 3>> hc_post_gate_edges {
      { 3, 2, 2 }, // hc_post->src[2] == scale (post)
  };
  
@@ -248,12 +236,7 @@ index 211948e..d25a446 100644
  static constexpr std::initializer_list<std::array<int, 3>> topk_moe_early_softmax_norm_edges {
      { 1, 0, 0 }, // reshape->src[0]  == softmax
      { 2, 0, 0 }, // argsort->src[0]  == softmax
-@@ -661,10 +776,23 @@ enum topk_moe_mode {
-     TOPK_MOE_EARLY_SOFTMAX_NORM,
-     TOPK_MOE_LATE_SOFTMAX,
-     TOPK_MOE_SIGMOID_NORM_BIAS,
-+    TOPK_MOE_SIGMOID_NORM_BIAS_EPS,
-     TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS,
+@@ -684,6 +794,18 @@ enum topk_moe_mode {
      TOPK_MOE_COUNT,
  };
  
@@ -272,7 +255,7 @@ index 211948e..d25a446 100644
  enum rms_norm_mode {
      RMS_NORM_MUL,
      RMS_NORM_MUL_ADD,
-@@ -1006,6 +1134,12 @@ struct vk_device_struct {
+@@ -1033,6 +1155,12 @@ struct vk_device_struct {
      vk_pipeline pipeline_snake_f32;
      vk_pipeline pipeline_snake_f16;
      vk_pipeline pipeline_snake_bf16;
@@ -283,9 +266,9 @@ index 211948e..d25a446 100644
 +    vk_pipeline pipeline_add_scale_f32;
 +    vk_pipeline pipeline_rel_bias_gather_f32;
      vk_pipeline pipeline_pool1d_f32;
+     vk_pipeline pipeline_pool1d_subgroup_f32;
      vk_pipeline pipeline_pool2d_f32;
-     vk_pipeline pipeline_pool2d_subgroup_f32;
-@@ -1368,6 +1502,7 @@ struct ggml_backend_vk_context {
+@@ -1410,6 +1538,7 @@ struct ggml_backend_vk_context {
      bool fused_topk_qsa {};
      bool fused_hc_post_gate {};
      rms_norm_mode fused_rms_norm_mode {RMS_NORM_COUNT};
@@ -294,10 +277,10 @@ index 211948e..d25a446 100644
      // for GGML_VK_PERF_LOGGER
      std::unique_ptr<vk_perf_logger> perf_logger;
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-index 54e3274..1945303 100644
+index 8de6312..6f9bf03 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -4127,6 +4127,13 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+@@ -4354,6 +4354,13 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
      ggml_vk_create_pipeline(device, device->pipeline_snake_f16,  "snake_f16",  snake_f16_len,  snake_f16_data,  "main", 4, sizeof(vk_op_snake_push_constants), {256, 1, 1}, {}, 1);
      ggml_vk_create_pipeline(device, device->pipeline_snake_bf16, "snake_bf16", snake_bf16_len, snake_bf16_data, "main", 4, sizeof(vk_op_snake_push_constants), {256, 1, 1}, {}, 1);
  
@@ -308,15 +291,15 @@ index 54e3274..1945303 100644
 +    ggml_vk_create_pipeline(device, device->pipeline_add_scale_f32,         "add_scale_f32",         add_scale_f32_len,         add_scale_f32_data,         "main", 3, sizeof(vk_op_add_scale_push_constants),         {1, 1, 1}, {}, 1);
 +    ggml_vk_create_pipeline(device, device->pipeline_rel_bias_gather_f32,   "rel_bias_gather_f32",   rel_bias_gather_f32_len,   rel_bias_gather_f32_data,   "main", 4, sizeof(vk_op_rel_bias_gather_push_constants),   {1, 1, 1}, {}, 1);
 +
-     ggml_vk_create_pipeline(device, device->pipeline_pool1d_f32, "pool1d_f32", pool1d_f32_len, pool1d_f32_data, "main", 2, sizeof(vk_op_pool1d_push_constants), {512, 1, 1}, {}, 1);
-     ggml_vk_create_pipeline(device, device->pipeline_pool2d_f32, "pool2d_f32", pool2d_f32_len, pool2d_f32_data, "main", 2, sizeof(vk_op_pool2d_push_constants), {1, 1, 1}, {512}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_pool1d_f32, "pool1d_f32", pool1d_f32_len, pool1d_f32_data, "main", 2, sizeof(vk_op_pool1d_push_constants), {1, 1, 1}, {512}, 1);
      if (device->subgroup_arithmetic && device->subgroup_require_full_support) {
-@@ -12308,13 +12315,14 @@ void ggml_vk_soft_max_back(ggml_backend_vk_context * ctx, vk_context& subctx, co
+         ggml_vk_create_pipeline(device, device->pipeline_pool1d_subgroup_f32, "pool1d_subgroup_f32", pool1d_subgroup_f32_len, pool1d_subgroup_f32_data, "main", 2, sizeof(vk_op_pool1d_push_constants), {1, 1, 1}, {128}, 1, false, true, device->subgroup_size);
+@@ -13221,13 +13228,14 @@ void ggml_vk_soft_max_back(ggml_backend_vk_context * ctx, vk_context& subctx, co
  
  void ggml_vk_topk_moe(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_cgraph * cgraph, int node_idx) {
      topk_moe_mode mode = ctx->fused_topk_moe_mode;
 -    const bool has_bias = mode == TOPK_MOE_SIGMOID_NORM_BIAS || mode == TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS;
-+    const bool is_sigmoid_bias = mode == TOPK_MOE_SIGMOID_NORM_BIAS || mode == TOPK_MOE_SIGMOID_NORM_BIAS_EPS;
++    const bool is_sigmoid_bias = mode == TOPK_MOE_SIGMOID_NORM_BIAS;
 +    const bool has_bias = is_sigmoid_bias || mode == TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS;
      ggml_tensor * logits = cgraph->nodes[node_idx + 0]->src[0];
 -    ggml_tensor * bias = mode == TOPK_MOE_SIGMOID_NORM_BIAS       ? cgraph->nodes[node_idx + 2]->src[1] :
@@ -329,20 +312,7 @@ index 54e3274..1945303 100644
                          mode == TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS ? cgraph->nodes[node_idx + 5] :
                          mode == TOPK_MOE_LATE_SOFTMAX             ? cgraph->nodes[node_idx + 1] :
                                                                     cgraph->nodes[node_idx + 3];
-@@ -12357,6 +12365,12 @@ void ggml_vk_topk_moe(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_cg
-         pc.clamp_min = ggml_get_op_params_f32(clamp, 0);
-         pc.clamp_max = ggml_get_op_params_f32(clamp, 1);
-     }
-+    if (mode == TOPK_MOE_SIGMOID_NORM_BIAS_EPS) {
-+        ggml_tensor * scale = cgraph->nodes[node_idx + 8];
-+        GGML_ASSERT(scale->op == GGML_OP_SCALE);
-+        pc.clamp_min = ggml_get_op_params_f32(scale, 0);
-+        pc.clamp_max = ggml_get_op_params_f32(scale, 1);
-+    }
-     if (mode == TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS) {
-         ggml_tensor * clamp = cgraph->nodes[node_idx + 9];
-         GGML_ASSERT(clamp->op == GGML_OP_CLAMP);
-@@ -12369,12 +12383,12 @@ void ggml_vk_topk_moe(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_cg
+@@ -13278,7 +13286,7 @@ void ggml_vk_topk_moe(ggml_backend_vk_context * ctx, vk_context& subctx, ggml_cg
  #define GATING_FUNC_SOFTMAX_WEIGHT 2
  #define GATING_FUNC_SQRT_SOFTPLUS 3
  
@@ -351,13 +321,7 @@ index 54e3274..1945303 100644
                       mode == TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS ? GATING_FUNC_SQRT_SOFTPLUS :
                       mode == TOPK_MOE_LATE_SOFTMAX             ? GATING_FUNC_SOFTMAX_WEIGHT :
                                                                   GATING_FUNC_SOFTMAX;
-     pc.has_bias = has_bias;
--    pc.with_norm = mode == TOPK_MOE_EARLY_SOFTMAX_NORM || has_bias;
-+    pc.with_norm = mode == TOPK_MOE_SIGMOID_NORM_BIAS_EPS ? 2 : (mode == TOPK_MOE_EARLY_SOFTMAX_NORM || has_bias);
-     if (ctx->fused_topk_moe_scale) {
-         GGML_ASSERT(weights->op == GGML_OP_SCALE);
-         pc.output_scale = ggml_get_op_params_f32(weights, 0);
-@@ -13074,6 +13088,229 @@ void ggml_vk_snake_dispatch_fused(ggml_backend_vk_context * ctx, vk_context& sub
+@@ -13982,6 +13990,229 @@ void ggml_vk_snake_dispatch_fused(ggml_backend_vk_context * ctx, vk_context& sub
      ggml_vk_dispatch_pipeline(ctx, subctx, pipeline, { x_buf, a_buf, inv_b_buf, dst_buf }, pc, elements);
  }
  
@@ -587,7 +551,7 @@ index 54e3274..1945303 100644
  void ggml_vk_pool_1d(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, ggml_tensor * dst) {
      uint32_t op = static_cast<uint32_t>(dst->op_params[0]);
      const int32_t k0 = dst->op_params[1];
-@@ -13550,7 +13787,9 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -14465,7 +14696,9 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
  
          break;
      case GGML_OP_ADD:
@@ -598,7 +562,7 @@ index 54e3274..1945303 100644
              ggml_vk_multi_add(ctx, compute_ctx, cgraph, node_idx);
          } else {
              ggml_vk_add(ctx, compute_ctx, src0, src1, node);
-@@ -13560,11 +13799,17 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -14475,11 +14708,17 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
          ggml_vk_out_prod(ctx, compute_ctx, src0, src1, node);
          break;
      case GGML_OP_SUB:
@@ -618,7 +582,7 @@ index 54e3274..1945303 100644
              ggml_vk_snake_dispatch_fused(ctx, compute_ctx, cgraph, node_idx);
          } else {
              ggml_vk_mul(ctx, compute_ctx, src0, src1, node);
-@@ -13600,7 +13845,11 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -14515,7 +14754,11 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
  
          break;
      case GGML_OP_SCALE:
@@ -631,7 +595,7 @@ index 54e3274..1945303 100644
              ggml_tensor * hc_post = cgraph->nodes[node_idx + ctx->num_additional_fused_ops];
              ggml_vk_dsv4_hc_post(ctx, compute_ctx, hc_post->src[0], hc_post->src[1], hc_post->src[2], hc_post->src[3], hc_post, node);
          } else {
-@@ -13609,7 +13858,11 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -14524,7 +14767,11 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
  
          break;
      case GGML_OP_SQR:
@@ -644,7 +608,7 @@ index 54e3274..1945303 100644
  
          break;
      case GGML_OP_SQRT:
-@@ -13655,7 +13908,11 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -14570,7 +14817,11 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
      case GGML_OP_CPY:
      case GGML_OP_CONT:
      case GGML_OP_DUP:
@@ -657,7 +621,7 @@ index 54e3274..1945303 100644
  
          break;
      case GGML_OP_SET_ROWS:
-@@ -13690,6 +13947,10 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -14605,6 +14856,10 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
              ggml_vk_topk_moe(ctx, compute_ctx, cgraph, node_idx);
              break;
          }
@@ -668,23 +632,7 @@ index 54e3274..1945303 100644
          if (ctx->num_additional_fused_ops) {
              ggml_vk_unary_mul(ctx, compute_ctx, cgraph, node_idx);
              break;
-@@ -15029,6 +15290,7 @@ bool ggml_vk_can_fuse_topk_moe(ggml_backend_vk_context * ctx, const struct ggml_
-         argsort = cgraph->nodes[node_idx + 2];
-         break;
-     case TOPK_MOE_SIGMOID_NORM_BIAS:
-+    case TOPK_MOE_SIGMOID_NORM_BIAS_EPS:
-         softmax = cgraph->nodes[node_idx + 0]; // really sigmoid
-         weights = cgraph->nodes[node_idx + 10];
-         get_rows = cgraph->nodes[node_idx + 5];
-@@ -15085,6 +15347,7 @@ bool ggml_vk_can_fuse_topk_moe(ggml_backend_vk_context * ctx, const struct ggml_
- 
-     if (probs != selection_probs &&
-         mode != TOPK_MOE_SIGMOID_NORM_BIAS &&
-+        mode != TOPK_MOE_SIGMOID_NORM_BIAS_EPS &&
-         mode != TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS) {
-         return false;
-     }
-@@ -15329,6 +15592,311 @@ bool ggml_vk_can_fuse_snake(ggml_backend_vk_context * ctx, const struct ggml_cgr
+@@ -16278,6 +16533,311 @@ bool ggml_vk_can_fuse_snake(ggml_backend_vk_context * ctx, const struct ggml_cgr
      return true;
  }
  
@@ -996,7 +944,7 @@ index 54e3274..1945303 100644
  bool ggml_vk_tensors_overlap(const ggml_tensor * a, const ggml_tensor * b, bool elementwise) {
      ggml_backend_vk_buffer_context * a_buf_ctx = (ggml_backend_vk_buffer_context *)a->buffer->context;
      vk_buffer a_buf = a_buf_ctx->dev_buffer;
-@@ -15617,6 +16185,7 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
+@@ -16566,6 +17126,7 @@ static ggml_status ggml_backend_vk_graph_compute_impl(ggml_backend_t backend, gg
          ctx->fused_topk_qsa = false;
          ctx->fused_hc_post_gate = false;
          ctx->fused_rms_norm_mode = RMS_NORM_COUNT;
@@ -1004,7 +952,7 @@ index 54e3274..1945303 100644
          const char *fusion_string {};
          if (!ctx->device->disable_fusion) {
              uint32_t num_adds = ggml_vk_fuse_multi_add(ctx, cgraph, i);
-@@ -15624,6 +16193,48 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
+@@ -16573,6 +17134,48 @@ static ggml_status ggml_backend_vk_graph_compute_impl(ggml_backend_t backend, gg
                  ctx->num_additional_fused_ops = num_adds - 1;
                  fusion_string = "MULTI_ADD";
                  std::fill_n(op_srcs_fused_elementwise, ctx->num_additional_fused_ops + 1, true);
@@ -1053,23 +1001,7 @@ index 54e3274..1945303 100644
              } else if (ggml_vk_can_fuse(ctx, cgraph, i, { GGML_OP_MUL_MAT, GGML_OP_ADD, GGML_OP_ADD })) {
                  ctx->num_additional_fused_ops = 2;
                  fusion_string = "MUL_MAT_ADD_ADD";
-@@ -15766,6 +16377,15 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
-                 ctx->fused_topk_moe_mode = TOPK_MOE_SIGMOID_NORM_BIAS;
-                 fusion_string = "TOPK_MOE_SIGMOID_NORM_BIAS";
-                 std::fill_n(op_srcs_fused_elementwise, ctx->num_additional_fused_ops + 1, false);
-+            } else if (ggml_can_fuse_subgraph(cgraph, i, topk_moe_sigmoid_norm_bias_eps, { i + 4, i + 10 }) &&
-+                       ggml_check_edges(cgraph, i, topk_moe_sigmoid_norm_bias_edges) &&
-+                       ggml_vk_can_fuse_topk_moe(ctx, cgraph, i, TOPK_MOE_SIGMOID_NORM_BIAS_EPS)) {
-+                ctx->num_additional_fused_ops = topk_moe_sigmoid_norm_bias_eps.size() - 1;
-+                // view of argsort writes to memory
-+                ctx->fused_ops_write_mask |= 1 << 4;
-+                ctx->fused_topk_moe_mode = TOPK_MOE_SIGMOID_NORM_BIAS_EPS;
-+                fusion_string = "TOPK_MOE_SIGMOID_NORM_BIAS_EPS";
-+                std::fill_n(op_srcs_fused_elementwise, ctx->num_additional_fused_ops + 1, false);
-             } else if (ggml_can_fuse_subgraph(cgraph, i, topk_moe_sqrt_softplus_norm_bias, { i + 5, i + 11 }) &&
-                        ggml_check_edges(cgraph, i, topk_moe_sqrt_softplus_norm_bias_edges) &&
-                        ggml_vk_can_fuse_topk_moe(ctx, cgraph, i, TOPK_MOE_SQRT_SOFTPLUS_NORM_BIAS)) {
-@@ -15859,6 +16479,7 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
+@@ -16808,6 +17411,7 @@ static ggml_status ggml_backend_vk_graph_compute_impl(ggml_backend_t backend, gg
                  ctx->fused_topk_qsa = false;
                  ctx->fused_hc_post_gate = false;
                  ctx->fused_rms_norm_mode = RMS_NORM_COUNT;
@@ -1077,7 +1009,7 @@ index 54e3274..1945303 100644
                  fusion_string = nullptr;
              }
          }
-@@ -15890,7 +16511,7 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
+@@ -16839,7 +17443,7 @@ static ggml_status ggml_backend_vk_graph_compute_impl(ggml_backend_t backend, gg
          if (enqueued) {
              if (fusion_string && ctx->device->fusion_stats_enabled.load(std::memory_order_relaxed)) {
                  std::string label = fusion_string;
@@ -1086,7 +1018,7 @@ index 54e3274..1945303 100644
                      label += "_" + std::to_string(ctx->num_additional_fused_ops + 1);
                  }
                  if (ctx->fused_topk_moe_scale) {
-@@ -16066,11 +16687,22 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
+@@ -17023,11 +17627,22 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
                      if (src && seen.insert(src).second) {
                          params->add_alloc_dep(params->user_data, src, graph->nodes[last_node]);
                      }
@@ -1109,17 +1041,7 @@ index 54e3274..1945303 100644
          auto const &keep_topk_moe_pattern = [&](const std::initializer_list<ggml_op> &pattern) -> bool {
              if (!match_pattern(pattern, first_unused)) {
                  return false;
-@@ -16093,6 +16725,9 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
-         if (keep_topk_moe_pattern(topk_moe_sigmoid_norm_bias)) {
-             continue;
-         }
-+        if (keep_topk_moe_pattern(topk_moe_sigmoid_norm_bias_eps)) {
-+            continue;
-+        }
-         if (keep_topk_moe_pattern(topk_moe_sqrt_softplus_norm_bias)) {
-             continue;
-         }
-@@ -16129,10 +16764,40 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
+@@ -17086,10 +17701,40 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
              keep_pattern(hc_post_gate_pattern);
              continue;
          }
@@ -1160,24 +1082,7 @@ index 54e3274..1945303 100644
          // Loop through the next N nodes. Grab any that don't depend on other nodes that
          // haven't already been run. Nodes that have already been run have used[i] set
          // to true. Allow nodes that depend on the previous node if it's a fusion pattern
-@@ -16147,29 +16812,27 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
-             if (is_empty(graph->nodes[j])) {
-                 continue;
-             }
--            // Protect every interior QSA node (not just the start): the mask branch is
--            // independent, so it gets pulled out and breaks keep_pattern otherwise.
--            auto const &in_qsa_pattern = [&](int n) -> bool {
--                for (int o = 0; o < (int) topk_qsa_pattern.size(); ++o) {
--                    if (n - o >= 0 && match_pattern(topk_qsa_pattern, n - o)) {
--                        return true;
--                    }
--                }
--                return false;
--            };
-             if (match_pattern(topk_moe_early_softmax_norm, j) ||
-                 match_pattern(topk_moe_sigmoid_norm_bias, j) ||
-+                match_pattern(topk_moe_sigmoid_norm_bias_eps, j) ||
-                 match_pattern(topk_moe_sqrt_softplus_norm_bias, j) ||
+@@ -17120,13 +17765,20 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
                  match_pattern(topk_moe_early_softmax, j) ||
                  match_pattern(topk_moe_late_softmax, j) ||
                  match_pattern(snake_pattern, j) ||
@@ -1200,7 +1105,7 @@ index 54e3274..1945303 100644
                  continue;
              }
              bool ok = true;
-@@ -16182,6 +16845,7 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
+@@ -17139,6 +17791,7 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
                      !(j == c+1 && c == current_set.back() && graph->nodes[c]->op == GGML_OP_MUL_MAT_ID && graph->nodes[j]->op == GGML_OP_ADD_ID) &&
                      !(j == c+1 && c == current_set.back() && graph->nodes[c]->op == GGML_OP_MUL_MAT_ID && graph->nodes[j]->op == GGML_OP_MUL) &&
                      !(j == c+1 && c == current_set.back() && graph->nodes[c]->op == GGML_OP_ADD && graph->nodes[j]->op == GGML_OP_ADD) &&
@@ -1208,7 +1113,7 @@ index 54e3274..1945303 100644
                      !(j == c+1 && c == current_set.back() && graph->nodes[c]->op == GGML_OP_SSM_CONV && graph->nodes[j]->op == GGML_OP_ADD) &&
                      !(j == c+1 && c == current_set.back() && graph->nodes[c]->op == GGML_OP_SSM_CONV && graph->nodes[j]->op == GGML_OP_UNARY)) {
                      ok = false;
-@@ -16323,6 +16987,9 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
+@@ -17280,6 +17933,9 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph,
                  if (!is_empty(graph->nodes[j])) {
                      continue;
                  }
@@ -1592,24 +1497,11 @@ index 0000000..caf57b8
 +
 +    data_d[p.d_offset + idx] = act * up_act;
 +}
-diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/topk_moe.comp b/ggml/src/ggml-vulkan/vulkan-shaders/topk_moe.comp
-index d219201..7e8dc8a 100644
---- a/ggml/src/ggml-vulkan/vulkan-shaders/topk_moe.comp
-+++ b/ggml/src/ggml-vulkan/vulkan-shaders/topk_moe.comp
-@@ -198,7 +198,7 @@ void main() {
- 
-     if (with_norm != 0) {
-         wt_sum              = subgroupAdd(wt_sum);
--        wt_sum              = clamp(wt_sum, clamp_min, clamp_max);
-+        wt_sum              = with_norm == 2 ? (wt_sum * clamp_min + clamp_max) : clamp(wt_sum, clamp_min, clamp_max);
-         const float inv_sum = 1.0f / wt_sum;
- 
-         [[unroll]]
 diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp b/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
-index 6bab8de..53c460b 100644
+index a905b7c..e2c288f 100644
 --- a/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
 +++ b/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
-@@ -1112,6 +1112,13 @@ void process_shaders() {
+@@ -1145,6 +1145,13 @@ void process_shaders() {
      string_to_spv("snake_f16",  "snake.comp", {{"DATA_A_F16", "1"},  {"A_TYPE", "float16_t"}, {"D_TYPE", "float16_t"}});
      string_to_spv("snake_bf16", "snake.comp", {{"DATA_A_BF16", "1"}, {"DATA_D_BF16", "1"}, {"A_TYPE", "uint16_t"},  {"D_TYPE", "uint16_t"}});
  
@@ -1621,5 +1513,5 @@ index 6bab8de..53c460b 100644
 +    string_to_spv("rel_bias_gather_f32",   "rel_bias_gather.comp",   {});
 +
      string_to_spv("pool1d_f32", "pool1d.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"D_TYPE", "float"}}));
+     string_to_spv("pool1d_subgroup_f32", "pool1d.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"D_TYPE", "float"}, {"USE_SUBGROUP", "1"}}));
      string_to_spv("pool2d_f32", "pool2d.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"D_TYPE", "float"}}));
-     string_to_spv("pool2d_subgroup_f32", "pool2d.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"D_TYPE", "float"}, {"USE_SUBGROUP", "1"}}));
