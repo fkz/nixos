@@ -15,6 +15,7 @@
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
     hermes-agent.url = "github:fkz/hermes-agent";
     hermes-agent.inputs.nixpkgs.follows = "nixpkgs";
+    gufo.url = "github:fkz/gufo/57e7300336b751c56705d8754980cbee1330ac82";
   };
   outputs = inputs@{ self, nixpkgs, nixos-hardware, ... }: {
     # NOTE: 'nixos' is the default hostname
@@ -42,6 +43,14 @@
         inherit (package) meta;
       };
       pi-gui = nixpkgs.legacyPackages.x86_64-linux.callPackage ./pi-gui.nix { };
+      # Native Radeon 840M build with the Qwen4 extension selected explicitly.
+      gufo = (inputs.gufo.packages.x86_64-linux.gfx1152.override {
+        loomRuntime = null;
+      }).overrideAttrs (old: {
+        cmakeFlags = old.cmakeFlags ++ [ "-DGUFO_EXTENSIONS=qwen4_35b_a3b" ];
+        # The full package check expects the excluded DeepSeek extension's license.
+        doInstallCheck = false;
+      });
       npu-runtime = npu.runtime;
       npu-tools = npu.tools;
       llama-hip = (builtins.head (builtins.filter (p: p.name == "llama-hip") self.nixosConfigurations.nixos.config.environment.systemPackages));
@@ -52,7 +61,11 @@
 
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       specialArgs = { inherit inputs; };
-      modules = [ ./configuration.nix nixos-hardware.nixosModules.framework-amd-ai-300-series ];
+      modules = [
+        ./configuration.nix
+        nixos-hardware.nixosModules.framework-amd-ai-300-series
+        { environment.systemPackages = [ self.packages.x86_64-linux.gufo ]; }
+      ];
     };
   };
 }
