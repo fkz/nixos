@@ -46,12 +46,12 @@ let
 
   chatgpt = (overrideVersionWhenLower
     (pkgs.callPackage "${inputs.chatgpt-pr}/pkgs/by-name/ch/chatgpt/package.nix" { })
-    "26.1212.21740"
+    "26.1215.61830"
     (d: d.overrideAttrs (_: {
-      version = "26.1212.21740";
+      version = "26.1215.61830";
       src = pkgs.fetchurl {
-        url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1212.21740_amd64.deb";
-        hash = "sha256-ePp5Ab63Z5Z5+FVLkMI1cdOhSZKKdr3UfPOWkzDHGZc=";
+        url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1215.61830_amd64.deb";
+        hash = "sha256-Dt/4UNqI9ByNST8t111NsMh/lny3oqLFLxtXX/Hs+vw=";
       };
     }))).overrideAttrs (previous: {
       # New releases may omit the bundled LaTeX plugin.
@@ -67,6 +67,44 @@ let
       postFixup = (previous.postFixup or "") + ''
         wrapProgram "$out/bin/chatgpt" --add-flags "--ozone-platform=wayland"
       '';
+    });
+
+  codex = overrideVersionWhenLower unstablePkgs.codex "0.179.0" (_:
+    pkgs.stdenvNoCC.mkDerivation rec {
+      pname = "codex";
+      version = "0.179.0";
+      src = pkgs.fetchurl {
+        url = "https://releases.openai.com/codex/releases/${version}/codex-package-x86_64-unknown-linux-musl.tar.gz";
+        hash = "sha256-QVvdEVKZm21Uw2mG+48Lb88O1t/R/eq28xNyc88es88=";
+      };
+      nativeBuildInputs = [ pkgs.patchelf pkgs.jq pkgs.installShellFiles ];
+      dontUnpack = true;
+      dontBuild = true;
+      # Preserve the upstream binaries and libraries covered by the voice manifest.
+      dontFixup = true;
+      installPhase = ''
+        runHook preInstall
+        mkdir -p "$out"
+        tar -xzf "$src" -C "$out"
+
+        voiceHost="$out/codex-resources/voice/bin/codex-voice-host"
+        voiceManifest="$out/codex-resources/voice/manifest.json"
+        patchelf --set-interpreter ${pkgs.stdenv.cc.bintools.dynamicLinker} "$voiceHost"
+        voiceHash=$(sha256sum "$voiceHost" | cut -d ' ' -f 1)
+        jq --arg hash "$voiceHash" '.sha256["codex-resources/voice/bin/codex-voice-host"] = $hash' \
+          "$voiceManifest" > manifest.json
+        mv manifest.json "$voiceManifest"
+
+        installShellCompletion --cmd codex \
+          --bash <("$out/bin/codex" completion bash) \
+          --fish <("$out/bin/codex" completion fish) \
+          --zsh <("$out/bin/codex" completion zsh)
+        "$out/bin/codex" --version | grep -Fx "codex-cli ${version}"
+        runHook postInstall
+      '';
+      meta = unstablePkgs.codex.meta // {
+        platforms = [ "x86_64-linux" ];
+      };
     });
 
   llamaNpu = import ./npu/llama-prefill { inherit pkgs npu; };
@@ -345,7 +383,7 @@ in
     kdePackages.partitionmanager
     gnumake
     calibre
-    unstablePkgs.codex
+    codex
     unstablePkgs.t3code
     antigravity-hub
     chatgpt
