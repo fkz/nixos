@@ -13,6 +13,8 @@
     #nixos-hardware.url = "github:fkz/nixos-hardware/master";
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
+    ai-controller.url = "github:fkz/ai-controller";
+    ai-controller.inputs.nixpkgs.follows = "nixpkgs";
     hermes-agent.url = "github:fkz/hermes-agent";
     hermes-agent.inputs.nixpkgs.follows = "nixpkgs";
     gufo.url = "github:fkz/gufo/57e7300336b751c56705d8754980cbee1330ac82";
@@ -42,6 +44,7 @@
         '';
         inherit (package) meta;
       };
+      ai-controller = inputs.ai-controller.packages.x86_64-linux.ai-controller;
       pi-gui = nixpkgs.legacyPackages.x86_64-linux.callPackage ./pi-gui.nix { };
       # Native Radeon 840M build with the Qwen4 extension selected explicitly.
       gufo = (inputs.gufo.packages.x86_64-linux.gfx1152.override {
@@ -64,7 +67,11 @@
       modules = [
         ./configuration.nix
         nixos-hardware.nixosModules.framework-amd-ai-300-series
-        { environment.systemPackages = [ self.packages.x86_64-linux.gufo ]; }
+        {
+          environment.systemPackages = with self.packages.x86_64-linux; [ gufo ai-controller ];
+          # Keep the private input available for rebuilds without GitHub credentials.
+          system.extraDependencies = [ inputs.ai-controller.outPath ];
+        }
       ];
     };
   };
