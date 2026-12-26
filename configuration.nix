@@ -279,7 +279,7 @@ in
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.fabian = {
     isNormalUser = true;
-    extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
+    extraGroups = [ "wheel" "vboxusers" ];
     packages = with pkgs; [
       tree
     ];
@@ -293,6 +293,7 @@ in
   };
 
   virtualisation.podman.enable = true;
+  virtualisation.virtualbox.host.enable = true;
 
   nixpkgs.config = {
     allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
