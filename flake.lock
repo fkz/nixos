@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798623960,
-        "narHash": "sha256-redlERFIBjxlpA5j+UM5uavko8+CnGiU2mQgakmcM80=",
+        "lastModified": 1798628836,
+        "narHash": "sha256-R7l1jA6ZtA0Hui2Fik51rB7pIAPk84mzZ1qFDVHtNgM=",
         "owner": "fkz",
         "repo": "ai-controller",
-        "rev": "d3ed611702acc83e36b12633170e5b171a1a0094",
+        "rev": "964397aa06acb8ea2b97ad349e361d64b7e5e999",
         "type": "github"
       },
       "original": {
