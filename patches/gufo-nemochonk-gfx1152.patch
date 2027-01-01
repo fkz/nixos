@@ -1,0 +1,148 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -163,5 +163,5 @@
+   endif()
+   foreach(gufo_hip_architecture IN LISTS CMAKE_HIP_ARCHITECTURES)
+-    if (NOT gufo_hip_architecture MATCHES "^gfx115[01]$")
++    if (NOT gufo_hip_architecture MATCHES "^gfx115[012]$")
+       set(gufo_hip_architectures_ok FALSE)
+     endif()
+@@ -170,5 +170,5 @@
+     message(FATAL_ERROR
+       "Gufo kernels require CMAKE_HIP_ARCHITECTURES to list gfx1151 (Strix "
+-      "Halo), gfx1150 (Strix Point) or both; got '${CMAKE_HIP_ARCHITECTURES}'")
++      "Halo), gfx1150 (Strix Point) or gfx1152 (Krackan Point); got '${CMAKE_HIP_ARCHITECTURES}'")
+   endif()
+ endif()
+--- a/src/runtime/hip/arch.hpp
++++ b/src/runtime/hip/arch.hpp
+@@ -35,9 +35,11 @@
+ inline constexpr std::string_view kGfx1150 = "gfx1150";
+ inline constexpr std::string_view kGfx1151 = "gfx1151";
++inline constexpr std::string_view kGfx1152 = "gfx1152";
+
+ // gcnArchName carries feature suffixes ("gfx1150:sramecc+:xnack-"), so match
+ // on the prefix rather than the whole string.
+ [[nodiscard]] constexpr bool IsRdna35(std::string_view arch) noexcept {
+-  return arch.starts_with(kGfx1150) || arch.starts_with(kGfx1151);
++  return arch.starts_with(kGfx1150) || arch.starts_with(kGfx1151) ||
++         arch.starts_with(kGfx1152);
+ }
+
+@@ -151,4 +153,5 @@
+   kStrixPoint,
+   kGorgonPoint,
++  kKrackanPoint,
+ };
+
+@@ -193,4 +196,6 @@
+     return Rdna35Product::kUnknown;
+   }
++  if (arch.starts_with(kGfx1152))
++    return Rdna35Product::kKrackanPoint;
+   return Rdna35Product::kUnsupported;
+ }
+@@ -211,4 +216,6 @@
+     case Rdna35Product::kGorgonPoint:
+       return "AMD Gorgon Point GPU (gfx1150, Radeon 890M/880M)";
++    case Rdna35Product::kKrackanPoint:
++      return "AMD Krackan Point GPU (gfx1152, Radeon 860M/840M)";
+     case Rdna35Product::kUnknown:
+       return IsStrixHalo(arch) ? "AMD RDNA 3.5 GPU (gfx1151)"
+@@ -237,5 +244,6 @@
+ // 1586); Strix Point as 150e. The id names the GPU target, not the product.
+ [[nodiscard]] constexpr bool IsRdna35PciId(std::string_view pci_id) noexcept {
+-  return pci_id.find("1002:1586") != std::string_view::npos ||
++  return pci_id.find("1002:1114") != std::string_view::npos ||
++         pci_id.find("1002:1586") != std::string_view::npos ||
+          pci_id.find("1002:1587") != std::string_view::npos ||
+          pci_id.find("1002:1588") != std::string_view::npos ||
+@@ -245,4 +253,7 @@
+ [[nodiscard]] constexpr std::string_view Rdna35PciArch(
+     std::string_view pci_id) noexcept {
++  if (pci_id.find("1002:1114") != std::string_view::npos) {
++    return kGfx1152;
++  }
+   if (pci_id.find("1002:150e") != std::string_view::npos) {
+     return kGfx1150;
+--- a/src/runtime/diagnostics/machine_inventory/src/arch.rs
++++ b/src/runtime/diagnostics/machine_inventory/src/arch.rs
+@@ -5,4 +5,5 @@
+ pub const GFX1150: &str = "gfx1150";
+ pub const GFX1151: &str = "gfx1151";
++pub const GFX1152: &str = "gfx1152";
+
+ pub fn is_rdna35(arch: &[u8]) -> bool {
+@@ -12,5 +13,5 @@
+ /// The target `arch` names, without its feature flags.
+ pub(crate) fn target(arch: &[u8]) -> Option<&'static str> {
+-    [GFX1150, GFX1151].into_iter().find(|target| arch.starts_with(target.as_bytes()))
++    [GFX1150, GFX1151, GFX1152].into_iter().find(|target| arch.starts_with(target.as_bytes()))
+ }
+
+@@ -18,4 +19,7 @@
+ pub fn pci_target(pci_id: &[u8]) -> Option<&'static str> {
+     let has = |id: &[u8]| pci_id.windows(id.len()).any(|part| part == id);
++    if has(b"1002:1114") {
++        return Some(GFX1152);
++    }
+     if has(b"1002:150e") {
+         return Some(GFX1150);
+@@ -34,4 +38,5 @@
+ pub fn product(arch: &[u8], gpu_name: &[u8], cpu_model: &[u8]) -> &'static str {
+     match target(arch) {
++        Some(GFX1152) => "AMD Krackan Point GPU (gfx1152, Radeon 860M/840M)",
+         Some(GFX1151) => {
+             let named = |name: &[u8]| contains_word(gpu_name, name);
+--- a/src/runtime/diagnostics/machine_inventory/src/compatibility.rs
++++ b/src/runtime/diagnostics/machine_inventory/src/compatibility.rs
+@@ -108,9 +108,9 @@
+     let needed: &[u8] = b"gufo requires an AMD RDNA 3.5 integrated GPU: gfx1151 (Strix \
+         Halo, Radeon 8060S/8050S; Gorgon Halo, Radeon 8065S) or gfx1150 \
+-        (Strix Point or Gorgon Point, Radeon 890M/880M). Detected: ";
++        (Strix Point or Gorgon Point, Radeon 890M/880M) or gfx1152 (Krackan Point). Detected: ";
+     Item {
+         component: "gpu",
+         detected: detected.clone(),
+-        required: b"gfx1151 or gfx1150".to_vec(),
++        required: b"gfx1151, gfx1150 or gfx1152".to_vec(),
+         evidence: inventory.gpu.source,
+         remediation: (!inventory.supported_gpu()).then(|| [needed, detected].concat()),
+--- a/src/cli/src/diagnose/machine.rs
++++ b/src/cli/src/diagnose/machine.rs
+@@ -318,5 +318,5 @@
+             [
+                 &b"Unsupported GPU architecture: expected gfx1151 (Strix Halo or Gorgon Halo) or \
+-                   gfx1150 (Strix Point or Gorgon Point), detected "[..],
++                   gfx1150 (Strix Point or Gorgon Point) or gfx1152 (Krackan Point), detected "[..],
+                 machine.gpu_architecture,
+             ]
+--- a/src/cli/src/diagnose/machine_tests.rs
++++ b/src/cli/src/diagnose/machine_tests.rs
+@@ -286,7 +286,7 @@
+     assert_eq!(
+         text(&check.message),
+         "Unsupported GPU architecture: expected gfx1151 (Strix Halo or Gorgon Halo) or gfx1150 \
+-         (Strix Point or Gorgon Point), detected gfx1102"
++         (Strix Point or Gorgon Point) or gfx1152 (Krackan Point), detected gfx1102"
+     );
+     assert_eq!(errors, [b"Unsupported GPU architecture: gfx1102"]);
+ }
+--- a/src/runtime/lora/low_rank.hip
++++ b/src/runtime/lora/low_rank.hip
+@@ -301,5 +301,5 @@
+ // stay under 128 registers in a 1,024-thread block without spilling. For the
+ // same reason it issues one shrink step at a time above rank 64.
+-#if defined(__gfx1150__)
++#if defined(__gfx1150__) || defined(__gfx1152__)
+ constexpr unsigned kTileOutputs = 32;
+ constexpr unsigned kTileAheadPasses = 1;
+--- a/src/models/nemochonk_nano/nemochonk_lora_kernel.hip
++++ b/src/models/nemochonk_nano/nemochonk_lora_kernel.hip
+@@ -252,5 +252,5 @@
+ // stay under 128 registers in a 1,024-thread block without spilling. For the
+ // same reason it issues one shrink step at a time above rank 64.
+-#if defined(__gfx1150__)
++#if defined(__gfx1150__) || defined(__gfx1152__)
+ constexpr unsigned kTileOutputs = 32;
+ constexpr unsigned kTileAheadPasses = 1;

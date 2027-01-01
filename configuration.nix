@@ -107,68 +107,8 @@ let
       };
     });
 
-  llamaNpu = import ./npu/llama-prefill { inherit pkgs npu; };
-  llamaVersion = "1.1.0-unstable-2026-12-04";
-  llamaRevision = "72a780e6a6b5e64aee96379f67765760003d7948";
-  llamaBuildNumber = "12974";
-  llamaBase = package: overrideVersionWhenLower package llamaVersion (p: p.overrideAttrs (finalAttrs: previous: {
-    version = llamaVersion;
-    src = pkgs.fetchFromGitHub {
-      owner = "ggml-org";
-      repo = "llama.cpp";
-      rev = llamaRevision;
-      hash = "sha256-eciNOwTlAy/5aRVGewyJwHK14khsYqZ9KQ4ADmvbqk8=";
-    };
-    npmRoot = "ui/apps/chat";
-    npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
-    preConfigure = ''
-      pushd ${finalAttrs.npmRoot}
-      LLAMA_BUILD_NUMBER=${llamaBuildNumber} npm run build
-      popd
-    '';
-    cmakeFlags = builtins.filter
-      (flag: !(lib.hasPrefix "-DLLAMA_BUILD_NUMBER=" flag
-        || lib.hasPrefix "-DLLAMA_BUILD_COMMIT=" flag
-        || lib.hasPrefix "-DLLAMA_BUILD_IS_DEV=" flag))
-      previous.cmakeFlags ++ [
-        "-DLLAMA_BUILD_NUMBER=${llamaBuildNumber}"
-        "-DLLAMA_BUILD_COMMIT=${builtins.substring 0 7 llamaRevision}"
-        "-DLLAMA_BUILD_IS_DEV=OFF"
-      ];
-  }));
-  llama-cpp-vulkan = (llamaNpu.patch (llamaBase unstablePkgs.llama-cpp-vulkan)).overrideAttrs (previous: {
-    patches = (previous.patches or []) ++ [
-      ./patches/llama-vk-scale-noncontig.patch
-      ./patches/llama-vk-inkling2-graph-order.patch
-      ./patches/llama-vk-inkling2-fusions.patch
-      ./patches/llama-vk-nvfp4-mmvq.patch
-    ];
-  });
-  # Keep HIP separate so backend comparisons use explicit command names.
-  llama-cpp-hip = (llamaBase (unstablePkgs.llama-cpp.override {
-    rocmSupport = true;
-    vulkanSupport = false;
-    # ROCm 7.2 ships RDNA 3.5 BLAS kernels for gfx1150, but not gfx1152.
-    rocmGpuTargets = [ "gfx1150" ];
-  })).overrideAttrs (previous: {
-    patches = (previous.patches or []) ++ [
-      ./patches/llama-inkling2-mix-fast.patch
-      ./patches/llama-hip-hc-up.patch
-      ./patches/llama-hip-dense-bf16.patch
-      ./patches/llama-hip-q6-pair.patch
-    ];
-  });
-  llama-hip = pkgs.runCommand "llama-hip" {
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    passthru.package = llama-cpp-hip;
-  } ''
-    mkdir -p $out/bin
-    for command in llama llama-cli llama-server llama-bench; do
-      makeWrapper ${llama-cpp-hip}/bin/$command $out/bin/$command-hip \
-        --set-default HSA_OVERRIDE_GFX_VERSION 11.5.0
-    done
-  '';
-  llama-npu = llamaNpu.launcher llama-cpp-vulkan;
+  # Custom llama.cpp Vulkan/HIP/NPU patches (patches/llama-*.patch, npu/llama-prefill)
+  # are deferred for now while tracking upstream llama.cpp v1.3.0 from flake.nix.
 in
 
 {
@@ -408,9 +348,8 @@ in
     kdePackages.kdenlive
     element-desktop
     discord
-    llama-cpp-vulkan
-    llama-hip
-    llama-npu
+    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.llama-cpp-vulkan
+    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.llama-hip
     inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.avalon-hip
     ntfs3g
     spotify

@@ -18,12 +18,47 @@
     hermes-agent.url = "github:fkz/hermes-agent";
     hermes-agent.inputs.nixpkgs.follows = "nixpkgs";
     gufo.url = "github:fkz/gufo/57e7300336b751c56705d8754980cbee1330ac82";
+    gufo-nano.url = "github:gufo-org/gufo/v0.46.0";
+    llama-cpp.url = "github:ggml-org/llama.cpp/v1.3.0";
   };
   outputs = inputs@{ self, nixpkgs, nixos-hardware, ... }: {
     # NOTE: 'nixos' is the default hostname
     packages.x86_64-linux = let
       npu = import ./npu { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
-    in {
+      llamaPkgs = inputs.llama-cpp.inputs.nixpkgs.legacyPackages.x86_64-linux;
+      mkLlama = { useVulkan ? false, useRocm ? false }:
+        (inputs.llama-cpp.packages.x86_64-linux.default.override {
+          llamaVersion = "1.3.0";
+          inherit useVulkan useRocm;
+          # ROCm 7.2 ships RDNA 3.5 BLAS kernels for gfx1150, but not gfx1152.
+          rocmGpuTargets = "gfx1150";
+        }).overrideAttrs (old: {
+          cmakeFlags = old.cmakeFlags ++ [
+            "-DLLAMA_BUILD_TESTS=OFF"
+            "-DLLAMA_BUILD_EXAMPLES=OFF"
+          ] ++ map (feature: "-DGGML_${feature}=ON") [
+            # Nix sets SOURCE_DATE_EPOCH, so GGML otherwise disables x86 SIMD.
+            # Target the laptop CPU explicitly, independently of the builder.
+            "SSE42" "AVX" "AVX2" "FMA" "F16C" "BMI2"
+            "AVX512" "AVX512_VBMI" "AVX512_VNNI" "AVX512_BF16"
+          ];
+        });
+      llama-cpp-vulkan = mkLlama { useVulkan = true; };
+      llama-cpp-hip = mkLlama { useRocm = true; };
+    in (import ./nemochonk.nix { inherit inputs; }) // {
+      inherit llama-cpp-vulkan llama-cpp-hip;
+      # Keep HIP separate so backend comparisons use explicit command names.
+      llama-hip = llamaPkgs.runCommand "llama-hip" {
+        nativeBuildInputs = [ llamaPkgs.makeWrapper ];
+        passthru.package = llama-cpp-hip;
+        meta.mainProgram = "llama-cli-hip";
+      } ''
+        mkdir -p "$out/bin"
+        for command in llama llama-cli llama-server llama-bench; do
+          makeWrapper "${llama-cpp-hip}/bin/$command" "$out/bin/$command-hip" \
+            --set-default HSA_OVERRIDE_GFX_VERSION 11.5.0
+        done
+      '';
       avalon = inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.callPackage ./avalon.nix { };
       avalon-hip-unwrapped = self.packages.x86_64-linux.avalon.override {
         rocmSupport = true;
@@ -56,10 +91,12 @@
       });
       npu-runtime = npu.runtime;
       npu-tools = npu.tools;
-      llama-hip = (builtins.head (builtins.filter (p: p.name == "llama-hip") self.nixosConfigurations.nixos.config.environment.systemPackages));
-      llama-cpp-hip = self.packages.x86_64-linux.llama-hip.package;
-      llama-npu = builtins.head (builtins.filter (p: p.name == "llama-npu") self.nixosConfigurations.nixos.config.environment.systemPackages);
       llama-npu-kernels = (import ./npu/llama-prefill { pkgs = nixpkgs.legacyPackages.x86_64-linux; inherit npu; }).kernels;
+    };
+
+    checks.x86_64-linux.nemochonk = import ./tests/nemochonk.nix {
+      pkgs = inputs.llama-cpp.inputs.nixpkgs.legacyPackages.x86_64-linux;
+      packages = self.packages.x86_64-linux;
     };
 
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
