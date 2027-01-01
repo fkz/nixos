@@ -373,7 +373,11 @@ in
   programs.kdeconnect.enable = true;
 
   nix.settings = {
-   experimental-features = ["nix-command" "flakes"];
+    experimental-features = [ "nix-command" "flakes" ];
+    extra-substituters = [ "https://gradient.schmitthenner.eu/cache/fkz-server" ];
+    extra-trusted-public-keys = [
+      "gradient.schmitthenner.eu-fkz-server:qwxkPwAxSBTVMvq2RX94m/6DAtZSkxZJZO3SNOJS7g0="
+    ];
   };
 
   i18n.extraLocales = [ "de_DE.UTF-8/UTF-8" ];
