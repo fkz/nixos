@@ -14,6 +14,9 @@ let
     installPhase = ''
       mkdir -p "$out"
       mv opt/atomic-chat/{bin,lib} usr/share "$out/"
+      # The vector DB plugin looks relative to the executable, unlike Tauri.
+      mkdir -p "$out/bin/resources/bin"
+      ln -s "../../../lib/Atomic Chat/resources/bin/sqlite-vec.so" "$out/bin/resources/bin/sqlite-vec.so"
     '';
     dontFixup = true;
   };
