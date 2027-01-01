@@ -328,6 +328,7 @@ in
     unstablePkgs.t3code
     antigravity-hub
     chatgpt
+    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.atomic-chat
     (pkgs.callPackage ./pi-gui.nix { })
     gh
     nixd

@@ -80,6 +80,7 @@
         inherit (package) meta;
       };
       ai-controller = inputs.ai-controller.packages.x86_64-linux.ai-controller;
+      atomic-chat = nixpkgs.legacyPackages.x86_64-linux.callPackage ./atomic-chat.nix { };
       pi-gui = nixpkgs.legacyPackages.x86_64-linux.callPackage ./pi-gui.nix { };
       # Native Radeon 840M build with the Qwen4 extension selected explicitly.
       gufo = (inputs.gufo.packages.x86_64-linux.gfx1152.override {
